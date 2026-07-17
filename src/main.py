@@ -1,17 +1,12 @@
 """
-A simple feedforward neural network built from scratch with NumPy.
-
-Architecture:
-    Input -> Linear -> ReLU -> Linear -> Softmax -> Cross-Entropy Loss
-
-Supports an arbitrary number of hidden layers via the `layer_sizes` list.
+A simple neural network built from scratch with numpy.
 """
 
 import numpy as np
 
 
+# copied from https://github.com/keras-team/keras/blob/master/keras/src/datasets/mnist.py
 def load_data(path="mnist.npz"):
-    # copied from https://github.com/keras-team/keras/blob/master/keras/src/datasets/mnist.py
     """Loads the MNIST dataset.
 
     This is a dataset of 60,000 28x28 grayscale images of the 10 digits,
@@ -68,10 +63,6 @@ def load_data(path="mnist.npz"):
         # return (x_train, y_train), (x_test, y_test)
         return (x_train.reshape(60000, 784), y_train), (x_test.reshape(10000, 784), y_test)
 
-# ----------------------------------------------------------------------
-# Activation functions
-# ----------------------------------------------------------------------
-
 
 def relu(z):
     return np.maximum(0, z)
@@ -89,10 +80,6 @@ def softmax(z):
     return exp_z / np.sum(exp_z, axis=1, keepdims=True)
 
 
-# ----------------------------------------------------------------------
-# Loss function
-# ----------------------------------------------------------------------
-
 def cross_entropy_loss(probs, y_true):
     """
     probs:   (N, C) predicted probabilities from softmax
@@ -104,10 +91,6 @@ def cross_entropy_loss(probs, y_true):
     correct_logprobs = -np.log(probs[np.arange(n), y_true] + eps)
     return np.sum(correct_logprobs) / n
 
-
-# ----------------------------------------------------------------------
-# Neural Network
-# ----------------------------------------------------------------------
 
 class NeuralNetwork:
     def __init__(self, layer_sizes, seed=42):
@@ -128,7 +111,6 @@ class NeuralNetwork:
             self.weights.append(w)
             self.biases.append(b)
 
-    # --------------------------------------------------------------
     def forward(self, X):
         """
         Runs a forward pass and caches intermediate values needed for backprop.
@@ -151,7 +133,6 @@ class NeuralNetwork:
 
         return a  # predicted probabilities
 
-    # --------------------------------------------------------------
     def backward(self, y_true, learning_rate=0.01):
         """
         Computes gradients via backpropagation and updates weights in-place.
@@ -161,14 +142,14 @@ class NeuralNetwork:
         grads_w = [None] * self.num_layers
         grads_b = [None] * self.num_layers
 
-        # ---- Output layer gradient ----
+        # Output layer gradient
         # For softmax + cross-entropy, dL/dz = probs - one_hot(y_true)
         probs = self.a_cache[-1]
         one_hot = np.zeros_like(probs)
         one_hot[np.arange(n), y_true] = 1
         dz = (probs - one_hot) / n  # (N, num_classes)
 
-        # ---- Backpropagate through layers ----
+        # Backpropagate through layers
         for i in reversed(range(self.num_layers)):
             a_prev = self.a_cache[i]  # activation feeding INTO this layer
 
@@ -179,12 +160,11 @@ class NeuralNetwork:
                 da_prev = dz @ self.weights[i].T
                 dz = da_prev * relu_derivative(self.z_cache[i - 1])
 
-        # ---- Gradient descent update ----
+        # Gradient descent update
         for i in range(self.num_layers):
             self.weights[i] -= learning_rate * grads_w[i]
             self.biases[i] -= learning_rate * grads_b[i]
 
-    # --------------------------------------------------------------
     def train(self, X, y, epochs=1000, learning_rate=0.01, batch_size=None, verbose=True):
         n = X.shape[0]
         batch_size = batch_size or n  # default: full-batch gradient descent
@@ -214,7 +194,6 @@ class NeuralNetwork:
 
         return history
 
-    # --------------------------------------------------------------
     def predict(self, X):
         probs = self.forward(X)
         return np.argmax(probs, axis=1)
@@ -224,37 +203,9 @@ class NeuralNetwork:
         return np.mean(preds == y)
 
 
-# ----------------------------------------------------------------------
-# Example usage on a toy dataset (3-class spiral, classic NN demo)
-# ----------------------------------------------------------------------
-
-def make_spiral_data(points_per_class=100, num_classes=3, seed=0):
-    rng = np.random.default_rng(seed)
-    N = points_per_class
-    D = 2
-    X = np.zeros((N * num_classes, D))
-    y = np.zeros(N * num_classes, dtype=int)
-
-    for class_idx in range(num_classes):
-        ix = range(N * class_idx, N * (class_idx + 1))
-        r = np.linspace(0.0, 1, N)
-        t = np.linspace(class_idx * 4, (class_idx + 1) * 4,
-                        N) + rng.standard_normal(N) * 0.2
-        X[ix] = np.c_[r * np.sin(t), r * np.cos(t)]
-        y[ix] = class_idx
-
-    return X, y
-
-
 if __name__ == "__main__":
-    # 1. Create toy data: 2D points, 3 classes
-    X, y = make_spiral_data(points_per_class=150, num_classes=3)
-
     (X_train, y_train), (X_test, y_test) = load_data()
 
-    # ------------------------------------------------------------------
-    # 2. Preprocess
-    # ------------------------------------------------------------------
     # Pixels come in as uint8, range [0, 255]. Cast to float and scale to
     # [0, 1] -- this matters a lot: unscaled inputs combined with He-init
     # weights sized for ~unit-variance inputs will cause very large,
@@ -271,61 +222,19 @@ if __name__ == "__main__":
     print(f"train: {X_train.shape}, {y_train.shape}")
     print(f"test:  {X_test.shape}, {y_test.shape}")
 
-    # print(f"Training images: {X_train.shape}")
-    # print(f"Training labels: {y_train.shape}")
-    # print(f"Testing images: {X_test.shape}")
-    # print(f"Testing labels: {y_test.shape}")
-
-    # 2. Build network: 2 inputs -> 32 hidden (ReLU) -> 16 hidden (ReLU) -> 3 outputs (softmax)
     nn = NeuralNetwork(layer_sizes=[28*28, 128, 16, 10], seed=77)
 
     train_acc = nn.accuracy(X_train, y_train)
     test_acc = nn.accuracy(X_test, y_test)
-    print(f"\nFinal train accuracy: {train_acc:.4f}")
-    print(f"Final test accuracy:  {test_acc:.4f}")
+    print(f"\nInitial train accuracy: {train_acc:.4f}")
+    print(f"Initial test accuracy:  {test_acc:.4f}")
+
     # 3. Train
     nn.train(X_train, y_train, epochs=100, learning_rate=0.1,
              batch_size=128, verbose=True)
 
     # 4. Final evaluation
-    # final_acc = nn.accuracy(X_test, y_test)
-    # print(f"\nFinal training accuracy: {final_acc:.4f}")
-
     train_acc = nn.accuracy(X_train, y_train)
     test_acc = nn.accuracy(X_test, y_test)
     print(f"\nFinal train accuracy: {train_acc:.4f}")
     print(f"Final test accuracy:  {test_acc:.4f}")
-
-# class LayerDense:
-#     def __init__(self, n_inputs: int, n_neurons: int) -> None:
-#         self.weights = np.random.rand(n_inputs, n_neurons)
-#         self.bias = np.zeros((1, n_neurons))
-
-#     def forward(self, x):
-#         self.input = x
-#         self.output = x @ self.weights + self.bias
-#         return self.output
-
-
-# class ReLU:
-#     def forward(self, x):
-#         self.input = x
-#         return np.maximum(0, x)
-
-#     def backward(self, grad_output, learning_rate):
-#         return grad_output * (self.input > 0).astype(np.float64)
-
-
-# np.random.seed(42)
-
-# l1 = LayerDense(4, 3)
-# l2 = ReLU()
-
-# o1 = l1.forward(np.array([
-#     [0, 0, 0, 1],
-#     # [1, 0, 1, 1]
-# ], dtype=np.float64))
-
-# o2 = l2.forward(o1)
-
-# print(o2)
